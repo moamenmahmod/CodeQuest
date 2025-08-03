@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block title %}Vulnerabilities - CyberSec Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="terminal-header text-3xl">🐛 Vulnerability Database</h1>
+        <button onclick="openVulnerabilityModal()" class="btn btn-primary">
+            <i data-feather="plus"></i> Log Vulnerability
+        </button>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="glass-card mb-6">
+        <div class="grid md:grid-cols-4 gap-4">
+            <div>
+                <label class="form-label">Challenge Filter</label>
+                <select class="form-control" onchange="filterByChallengeVuln(this.value)">
+                    <option value="">All Challenges</option>
+                    {% for challenge in challenges %}
+                    <option value="{{ challenge.id }}" {% if selected_challenge_id == challenge.id %}selected{% endif %}>
+                        {{ challenge.title }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Severity Filter</label>
+                <select class="form-control" onchange="filterBySeverity(this.value)">
+                    <option value="">All Severities</option>
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Company Filter</label>
+                <input type="text" class="form-control" placeholder="Filter by company..." onkeyup="filterByCompany(this.value)">
+            </div>
+            <div>
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control" placeholder="Search vulnerabilities..." onkeyup="searchVulnerabilities(this.value)">
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="grid md:grid-cols-4 gap-4 mb-8">
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-critical" data-counter="{{ vulnerabilities|selectattr('severity', 'equalto', 'Critical')|list|length }}">
+                {{ vulnerabilities|selectattr('severity', 'equalto', 'Critical')|list|length }}
+            </div>
+            <div class="text-sm text-secondary">Critical</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-high" data-counter="{{ vulnerabilities|selectattr('severity', 'equalto', 'High')|list|length }}">
+                {{ vulnerabilities|selectattr('severity', 'equalto', 'High')|list|length }}
+            </div>
+            <div class="text-sm text-secondary">High</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-medium" data-counter="{{ vulnerabilities|selectattr('severity', 'equalto', 'Medium')|list|length }}">
+                {{ vulnerabilities|selectattr('severity', 'equalto', 'Medium')|list|length }}
+            </div>
+            <div class="text-sm text-secondary">Medium</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-low" data-counter="{{ vulnerabilities|selectattr('severity', 'equalto', 'Low')|list|length }}">
+                {{ vulnerabilities|selectattr('severity', 'equalto', 'Low')|list|length }}
+            </div>
+            <div class="text-sm text-secondary">Low</div>
+        </div>
+    </div>
+</div>
+
+<!-- Vulnerabilities List -->
+<div class="vulnerabilities-container">
+    {% if vulnerabilities %}
+        <div class="grid gap-4">
+            {% for vuln in vulnerabilities %}
+            <div class="glass-card vulnerability-item fade-in-up" 
+                 data-severity="{{ vuln.severity.lower() }}" 
+                 data-company="{{ vuln.company|lower if vuln.company else '' }}"
+                 data-title="{{ vuln.title|lower }}">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-3 mb-2">
+                            <h3 class="text-xl font-bold">{{ vuln.title }}</h3>
+                            <span class="severity-badge severity-{{ vuln.severity.lower() }}">{{ vuln.severity }}</span>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-3 gap-4 text-sm text-secondary">
+                            <div>
+                                <strong>Challenge:</strong> {{ vuln.challenge.title }}
+                            </div>
+                            {% if vuln.company %}
+                            <div>
+                                <strong>Company:</strong> {{ vuln.company }}
+                            </div>
+                            {% endif %}
+                            <div>
+                                <strong>Found:</strong> {{ vuln.created_at.strftime('%Y-%m-%d %H:%M') }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        {% if vuln.bounty > 0 %}
+                        <div class="text-right">
+                            <div class="text-lg font-bold text-warning">${{ '%.2f'|format(vuln.bounty) }}</div>
+                            <div class="text-xs text-secondary">Bounty</div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="flex space-x-2">
+                            <button class="btn-edit text-sm text-primary hover:text-secondary" data-type="vulnerability" data-id="{{ vuln.id }}">
+                                <i data-feather="edit-2"></i>
+                            </button>
+                            <button class="btn-delete text-sm text-error hover:text-red-400" data-type="vulnerability" data-id="{{ vuln.id }}">
+                                <i data-feather="trash-2"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if vuln.report %}
+                <div class="border-t border-white/10 pt-4">
+                    <h4 class="font-semibold mb-2">Report Details:</h4>
+                    <div class="text-secondary bg-black/20 p-3 rounded border-l-4 border-primary">
+                        {{ vuln.report|truncate(200) }}
+                        {% if vuln.report|length > 200 %}
+                        <button class="text-primary hover:text-secondary ml-2" onclick="showFullReport('{{ vuln.id }}', `{{ vuln.report|replace('`', '\\`')|replace('\\', '\\\\')|replace('\n', '\\n') }}`)">
+                            Read More
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="glass-card text-center py-16">
+            <div class="text-6xl mb-6">🔍</div>
+            <h2 class="text-2xl font-bold mb-4">No Vulnerabilities Found</h2>
+            <p class="text-secondary mb-8">
+                {% if selected_challenge_id %}
+                No vulnerabilities logged for this challenge yet.
+                {% else %}
+                Start your security research journey by logging your first vulnerability.
+                {% endif %}
+            </p>
+            <button onclick="openVulnerabilityModal()" class="btn btn-primary">
+                <i data-feather="plus"></i> Log Your First Vulnerability
+            </button>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Floating Action Button for Mobile -->
+<div class="fixed bottom-20 right-4 md:hidden z-40">
+    <button onclick="openVulnerabilityModal()" class="btn btn-primary rounded-full w-14 h-14 flex items-center justify-center shadow-lg">
+        <i data-feather="plus"></i>
+    </button>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterByChallengeVuln(challengeId) {
+    if (challengeId) {
+        window.location.href = `{{ url_for('vulnerabilities') }}?challenge_id=${challengeId}`;
+    } else {
+        window.location.href = `{{ url_for('vulnerabilities') }}`;
+    }
+}
+
+function filterBySeverity(severity) {
+    const items = document.querySelectorAll('.vulnerability-item');
+    items.forEach(item => {
+        if (!severity || item.dataset.severity === severity.toLowerCase()) {
+            item.style.display = 'block';
+            item.classList.add('fade-in-up');
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function filterByCompany(company) {
+    const items = document.querySelectorAll('.vulnerability-item');
+    const searchTerm = company.toLowerCase();
+    
+    items.forEach(item => {
+        const itemCompany = item.dataset.company;
+        if (!company || itemCompany.includes(searchTerm)) {
+            item.style.display = 'block';
+            item.classList.add('fade-in-up');
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function searchVulnerabilities(searchTerm) {
+    const items = document.querySelectorAll('.vulnerability-item');
+    const term = searchTerm.toLowerCase();
+    
+    items.forEach(item => {
+        const title = item.dataset.title;
+        const company = item.dataset.company;
+        
+        if (!searchTerm || title.includes(term) || company.includes(term)) {
+            item.style.display = 'block';
+            item.classList.add('fade-in-up');
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function showFullReport(vulnId, report) {
+    Swal.fire({
+        title: 'Vulnerability Report',
+        html: `<div style="text-align: left; white-space: pre-wrap;">${report}</div>`,
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#8b5cf6',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '700px'
+    });
+}
+
+function openVulnerabilityModal() {
+    const challengeOptions = {% raw %}`{% endraw %}
+        <option value="">Select Challenge</option>
+        {% for challenge in challenges %}
+        <option value="{{ challenge.id }}" {% if selected_challenge_id == challenge.id %}selected{% endif %}>
+            {{ challenge.title }}
+        </option>
+        {% endfor %}
+    {% raw %}`{% endraw %};
+
+    Swal.fire({
+        title: 'Log New Vulnerability',
+        html: `
+            <form class="vulnerability-form" style="text-align: left;">
+                <div class="form-group">
+                    <label class="form-label">Challenge *</label>
+                    <select name="challenge_id" class="form-control" required>
+                        ${challengeOptions}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" name="title" class="form-control" required placeholder="e.g., SQL Injection in login form">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Severity *</label>
+                    <select name="severity" class="form-control" required>
+                        <option value="">Select Severity</option>
+                        <option value="Critical">🔴 Critical</option>
+                        <option value="High">🟠 High</option>
+                        <option value="Medium">🟡 Medium</option>
+                        <option value="Low">🟢 Low</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" name="company" class="form-control" placeholder="e.g., Example Corp">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bounty Amount ($)</label>
+                    <input type="number" name="bounty" class="form-control" min="0" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Report Details</label>
+                    <textarea name="report" class="form-control" rows="6" placeholder="Detailed description of the vulnerability, steps to reproduce, impact, etc."></textarea>
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Log Vulnerability',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '700px',
+        preConfirm: () => {
+            const form = Swal.getPopup().querySelector('.vulnerability-form');
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            
+            if (!data.challenge_id || !data.title || !data.severity) {
+                Swal.showValidationMessage('Please fill in all required fields');
+                return false;
+            }
+            
+            return data;
+        }
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            try {
+                const response = await fetch('/api/vulnerabilities', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(result.value)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Success!',
+                        text: `Vulnerability logged successfully! ${data.xp_gained ? `+${data.xp_gained} XP earned!` : ''}`,
+                        icon: 'success',
+                        background: '#1a1a2e',
+                        color: '#ffffff'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Failed to log vulnerability: ' + error.message,
+                    icon: 'error',
+                    background: '#1a1a2e',
+                    color: '#ffffff'
+                });
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

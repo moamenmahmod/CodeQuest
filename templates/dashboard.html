@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - CyberSec Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="terminal-header text-3xl">Command Center</h1>
+        <button onclick="openChallengeModal()" class="btn btn-primary">
+            <i data-feather="plus"></i> New Challenge
+        </button>
+    </div>
+    
+    <!-- Today's Stats -->
+    <div class="grid md:grid-cols-4 gap-4 mb-8">
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-primary" data-counter="{{ today_minutes }}">{{ today_minutes }}</div>
+            <div class="text-sm text-secondary">Minutes Today</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-secondary" data-counter="{{ today_earnings }}">{{ '%.0f'|format(today_earnings) }}</div>
+            <div class="text-sm text-secondary">Earnings Today</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-success" data-counter="{{ today_vulns }}">{{ today_vulns }}</div>
+            <div class="text-sm text-secondary">Vulns Today</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-warning" data-counter="{{ user.xp }}">{{ user.xp }}</div>
+            <div class="text-sm text-secondary">Total XP</div>
+        </div>
+    </div>
+
+    <!-- Daily Countdown -->
+    <div class="glass-card mb-8 text-center">
+        <h3 class="terminal-header text-xl mb-4">Time Until Daily Reset</h3>
+        <div class="countdown-display daily-countdown"></div>
+    </div>
+</div>
+
+<!-- Challenges Grid -->
+<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for challenge in challenges %}
+    <div class="glass-card fade-in-up">
+        <div class="flex justify-between items-start mb-4">
+            <h3 class="text-xl font-bold">{{ challenge.title }}</h3>
+            <div class="flex space-x-2">
+                <button class="btn-edit text-sm text-primary hover:text-secondary" data-type="challenge" data-id="{{ challenge.id }}">
+                    <i data-feather="edit-2"></i>
+                </button>
+                <button class="btn-delete text-sm text-error hover:text-red-400" data-type="challenge" data-id="{{ challenge.id }}">
+                    <i data-feather="trash-2"></i>
+                </button>
+            </div>
+        </div>
+        
+        {% if challenge.description %}
+        <p class="text-secondary mb-4">{{ challenge.description }}</p>
+        {% endif %}
+        
+        <!-- Challenge Progress -->
+        <div class="mb-4">
+            {% set days_elapsed = (moment().utc() - challenge.start_time_utc).days + 1 %}
+            {% set progress_percent = (days_elapsed / challenge.duration_days * 100) if challenge.duration_days > 0 else 0 %}
+            <div class="flex justify-between text-sm mb-2">
+                <span>Progress</span>
+                <span>{{ days_elapsed }}/{{ challenge.duration_days }} days</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar" data-progress="{{ progress_percent }}"></div>
+            </div>
+        </div>
+        
+        <!-- Goals Progress -->
+        {% if challenge.money_goal > 0 %}
+        <div class="mb-3">
+            {% set total_earnings = challenge.earnings|sum(attribute='amount') %}
+            {% set earnings_percent = (total_earnings / challenge.money_goal * 100) if challenge.money_goal > 0 else 0 %}
+            <div class="flex justify-between text-sm mb-1">
+                <span>💰 Earnings</span>
+                <span>${{ '%.0f'|format(total_earnings) }}/${{ '%.0f'|format(challenge.money_goal) }}</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar" data-progress="{{ earnings_percent }}" style="background: linear-gradient(90deg, #06b6d4, #0891b2);"></div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if challenge.vuln_goal > 0 %}
+        <div class="mb-4">
+            {% set total_vulns = challenge.vulnerabilities|length %}
+            {% set vulns_percent = (total_vulns / challenge.vuln_goal * 100) if challenge.vuln_goal > 0 else 0 %}
+            <div class="flex justify-between text-sm mb-1">
+                <span>🐛 Vulnerabilities</span>
+                <span>{{ total_vulns }}/{{ challenge.vuln_goal }}</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar" data-progress="{{ vulns_percent }}" style="background: linear-gradient(90deg, #10b981, #059669);"></div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Challenge Countdown -->
+        {% set end_time = challenge.start_time_utc + timedelta(days=challenge.duration_days) %}
+        <div class="countdown-timer mb-4" data-end-time="{{ end_time.isoformat() }}"></div>
+        
+        <!-- Status and Actions -->
+        <div class="flex justify-between items-center">
+            <span class="severity-badge 
+                {% if challenge.status == 'Active' %}severity-low{% endif %}
+                {% if challenge.status == 'Paused' %}severity-medium{% endif %}
+                {% if challenge.status == 'Completed' %}severity-high{% endif %}
+            ">{{ challenge.status }}</span>
+            
+            {% if challenge.status == 'Active' %}
+            <button class="btn btn-track btn-primary" data-challenge-id="{{ challenge.id }}">
+                <i data-feather="play"></i> Start Tracking
+            </button>
+            {% endif %}
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="flex space-x-2 mt-4">
+            <a href="{{ url_for('challenge_detail', challenge_id=challenge.id) }}" class="btn btn-outline text-sm flex-1">
+                <i data-feather="eye"></i> View Details
+            </a>
+            <a href="{{ url_for('vulnerabilities', challenge_id=challenge.id) }}" class="btn btn-outline text-sm flex-1">
+                <i data-feather="shield"></i> Vulns
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+    
+    <!-- Add New Challenge Card -->
+    <div class="glass-card fade-in-up border-dashed border-2 border-primary/30 hover:border-primary/60 cursor-pointer" onclick="openChallengeModal()">
+        <div class="text-center py-8">
+            <div class="text-4xl mb-4 text-primary">+</div>
+            <h3 class="text-xl font-bold text-primary">Create New Challenge</h3>
+            <p class="text-secondary mt-2">Start tracking a new cybersecurity challenge</p>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for JavaScript -->
+<div class="hidden" 
+     data-today-minutes="{{ today_minutes }}"
+     data-total-minutes="0"
+     data-critical-vulns="0"
+     data-total-earnings="{{ today_earnings }}"
+     data-unique-companies="1"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openChallengeModal() {
+    Swal.fire({
+        title: 'Create New Challenge',
+        html: `
+            <form class="challenge-form" style="text-align: left;">
+                <div class="form-group">
+                    <label class="form-label">Challenge Title *</label>
+                    <input type="text" name="title" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea name="description" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Duration (days) *</label>
+                    <input type="number" name="duration_days" class="form-control" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Money Goal ($)</label>
+                    <input type="number" name="money_goal" class="form-control" min="0" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Vulnerability Goal</label>
+                    <input type="number" name="vuln_goal" class="form-control" min="0">
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Create Challenge',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#8b5cf6',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        preConfirm: () => {
+            const form = Swal.getPopup().querySelector('.challenge-form');
+            const formData = new FormData(form);
+            return Object.fromEntries(formData.entries());
+        }
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            try {
+                const response = await fetch('/api/challenges', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(result.value)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Success!',
+                        text: 'Challenge created successfully',
+                        icon: 'success',
+                        background: '#1a1a2e',
+                        color: '#ffffff'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Failed to create challenge: ' + error.message,
+                    icon: 'error',
+                    background: '#1a1a2e',
+                    color: '#ffffff'
+                });
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

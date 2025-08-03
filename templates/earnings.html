@@ -1,0 +1,463 @@
+{% extends "base.html" %}
+
+{% block title %}Earnings - CyberSec Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="terminal-header text-3xl">💰 Earnings Dashboard</h1>
+        <button onclick="openEarningModal()" class="btn btn-primary">
+            <i data-feather="plus"></i> Log Earning
+        </button>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="glass-card mb-6">
+        <div class="grid md:grid-cols-4 gap-4">
+            <div>
+                <label class="form-label">Challenge Filter</label>
+                <select class="form-control" onchange="filterByChallengeEarning(this.value)">
+                    <option value="">All Challenges</option>
+                    {% for challenge in challenges %}
+                    <option value="{{ challenge.id }}" {% if selected_challenge_id == challenge.id %}selected{% endif %}>
+                        {{ challenge.title }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Company Filter</label>
+                <input type="text" class="form-control" placeholder="Filter by company..." onkeyup="filterByEarningCompany(this.value)">
+            </div>
+            <div>
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control" onchange="filterByDateRange()">
+            </div>
+            <div>
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control" onchange="filterByDateRange()">
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="grid md:grid-cols-4 gap-4 mb-8">
+        {% set total_earnings = earnings|sum(attribute='amount') %}
+        {% set this_month_earnings = earnings|selectattr('date', 'ge', moment().replace(day=1).date())|sum(attribute='amount') %}
+        {% set unique_companies = earnings|map(attribute='company')|select|unique|list|length %}
+        
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-warning" data-counter="{{ total_earnings|round|int }}">
+                ${{ '%.0f'|format(total_earnings) }}
+            </div>
+            <div class="text-sm text-secondary">Total Earnings</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-secondary" data-counter="{{ this_month_earnings|round|int }}">
+                ${{ '%.0f'|format(this_month_earnings) }}
+            </div>
+            <div class="text-sm text-secondary">This Month</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-primary" data-counter="{{ unique_companies }}">
+                {{ unique_companies }}
+            </div>
+            <div class="text-sm text-secondary">Companies</div>
+        </div>
+        <div class="glass-card text-center">
+            <div class="text-2xl font-bold text-success" data-counter="{{ earnings|length }}">
+                {{ earnings|length }}
+            </div>
+            <div class="text-sm text-secondary">Total Payments</div>
+        </div>
+    </div>
+
+    {% if total_earnings > 0 %}
+    <!-- Earnings Chart -->
+    <div class="glass-card mb-8">
+        <h3 class="terminal-header text-xl mb-4">📈 Earnings Over Time</h3>
+        <div class="chart-container">
+            <canvas id="earningsTimeChart"></canvas>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Earnings List -->
+<div class="earnings-container">
+    {% if earnings %}
+        <div class="grid gap-4">
+            {% for earning in earnings %}
+            <div class="glass-card earning-item fade-in-up" 
+                 data-company="{{ earning.company|lower if earning.company else '' }}"
+                 data-date="{{ earning.date.isoformat() }}"
+                 data-title="{{ earning.title|lower }}">
+                <div class="flex justify-between items-start">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-4 mb-2">
+                            <h3 class="text-xl font-bold">{{ earning.title }}</h3>
+                            <div class="text-2xl font-bold text-warning">${{ '%.2f'|format(earning.amount) }}</div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-3 gap-4 text-sm text-secondary">
+                            <div>
+                                <strong>Challenge:</strong> {{ earning.challenge.title }}
+                            </div>
+                            {% if earning.company %}
+                            <div>
+                                <strong>Company:</strong> {{ earning.company }}
+                            </div>
+                            {% endif %}
+                            <div>
+                                <strong>Date:</strong> {{ earning.date.strftime('%Y-%m-%d') }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex space-x-2">
+                        <button class="btn-edit text-sm text-primary hover:text-secondary" data-type="earning" data-id="{{ earning.id }}" onclick="editEarning({{ earning.id }}, '{{ earning.title }}', {{ earning.amount }}, '{{ earning.company or '' }}', '{{ earning.date.isoformat() }}', {{ earning.challenge_id }})">
+                            <i data-feather="edit-2"></i>
+                        </button>
+                        <button class="btn-delete text-sm text-error hover:text-red-400" data-type="earning" data-id="{{ earning.id }}">
+                            <i data-feather="trash-2"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination would go here if needed -->
+        
+    {% else %}
+        <div class="glass-card text-center py-16">
+            <div class="text-6xl mb-6">💸</div>
+            <h2 class="text-2xl font-bold mb-4">No Earnings Recorded</h2>
+            <p class="text-secondary mb-8">
+                {% if selected_challenge_id %}
+                No earnings recorded for this challenge yet.
+                {% else %}
+                Start logging your bounty payments and track your cybersecurity income.
+                {% endif %}
+            </p>
+            <button onclick="openEarningModal()" class="btn btn-primary">
+                <i data-feather="plus"></i> Log Your First Earning
+            </button>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Floating Action Button for Mobile -->
+<div class="fixed bottom-20 right-4 md:hidden z-40">
+    <button onclick="openEarningModal()" class="btn btn-primary rounded-full w-14 h-14 flex items-center justify-center shadow-lg">
+        <i data-feather="plus"></i>
+    </button>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Initialize earnings time chart if there's data
+{% if earnings %}
+document.addEventListener('DOMContentLoaded', function() {
+    createEarningsTimeChart();
+});
+
+function createEarningsTimeChart() {
+    const ctx = document.getElementById('earningsTimeChart');
+    if (!ctx) return;
+
+    // Process earnings data by date
+    const earningsData = {};
+    {% for earning in earnings %}
+    const date = '{{ earning.date.isoformat() }}';
+    earningsData[date] = (earningsData[date] || 0) + {{ earning.amount }};
+    {% endfor %}
+
+    const dates = Object.keys(earningsData).sort();
+    const amounts = dates.map(date => earningsData[date]);
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates.map(date => new Date(date).toLocaleDateString()),
+            datasets: [{
+                label: 'Daily Earnings',
+                data: amounts,
+                borderColor: '#06b6d4',
+                backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    grid: {
+                        color: 'rgba(255, 255, 255, 0.1)'
+                    },
+                    ticks: {
+                        color: '#a3a3a3'
+                    }
+                },
+                y: {
+                    grid: {
+                        color: 'rgba(255, 255, 255, 0.1)'
+                    },
+                    ticks: {
+                        color: '#a3a3a3',
+                        callback: function(value) {
+                            return '$' + value.toFixed(0);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(26, 26, 46, 0.9)',
+                    titleColor: '#06b6d4',
+                    bodyColor: '#ffffff',
+                    borderColor: '#06b6d4',
+                    borderWidth: 1
+                }
+            }
+        }
+    });
+}
+{% endif %}
+
+function filterByChallengeEarning(challengeId) {
+    if (challengeId) {
+        window.location.href = `{{ url_for('earnings') }}?challenge_id=${challengeId}`;
+    } else {
+        window.location.href = `{{ url_for('earnings') }}`;
+    }
+}
+
+function filterByEarningCompany(company) {
+    const items = document.querySelectorAll('.earning-item');
+    const searchTerm = company.toLowerCase();
+    
+    items.forEach(item => {
+        const itemCompany = item.dataset.company;
+        if (!company || itemCompany.includes(searchTerm)) {
+            item.style.display = 'block';
+            item.classList.add('fade-in-up');
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function filterByDateRange() {
+    const fromDate = document.querySelector('input[type="date"]:nth-of-type(1)').value;
+    const toDate = document.querySelector('input[type="date"]:nth-of-type(2)').value;
+    const items = document.querySelectorAll('.earning-item');
+    
+    items.forEach(item => {
+        const itemDate = item.dataset.date;
+        let show = true;
+        
+        if (fromDate && itemDate < fromDate) show = false;
+        if (toDate && itemDate > toDate) show = false;
+        
+        if (show) {
+            item.style.display = 'block';
+            item.classList.add('fade-in-up');
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function openEarningModal() {
+    const challengeOptions = {% raw %}`{% endraw %}
+        <option value="">Select Challenge</option>
+        {% for challenge in challenges %}
+        <option value="{{ challenge.id }}" {% if selected_challenge_id == challenge.id %}selected{% endif %}>
+            {{ challenge.title }}
+        </option>
+        {% endfor %}
+    {% raw %}`{% endraw %};
+
+    Swal.fire({
+        title: 'Log New Earning',
+        html: `
+            <form class="earning-form" style="text-align: left;">
+                <div class="form-group">
+                    <label class="form-label">Challenge *</label>
+                    <select name="challenge_id" class="form-control" required>
+                        ${challengeOptions}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" name="title" class="form-control" required placeholder="e.g., Bug Bounty Payment - SQL Injection">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount ($) *</label>
+                    <input type="number" name="amount" class="form-control" min="0" step="0.01" required placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" name="company" class="form-control" placeholder="e.g., Example Corp">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" name="date" class="form-control" value="{{ moment().strftime('%Y-%m-%d') }}" required>
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Log Earning',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#06b6d4',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '600px',
+        preConfirm: () => {
+            const form = Swal.getPopup().querySelector('.earning-form');
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            
+            if (!data.challenge_id || !data.title || !data.amount || !data.date) {
+                Swal.showValidationMessage('Please fill in all required fields');
+                return false;
+            }
+            
+            return data;
+        }
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            try {
+                const response = await fetch('/api/earnings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(result.value)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Success!',
+                        text: `Earning logged successfully! ${data.xp_gained ? `+${data.xp_gained} XP earned!` : ''}`,
+                        icon: 'success',
+                        background: '#1a1a2e',
+                        color: '#ffffff'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Failed to log earning: ' + error.message,
+                    icon: 'error',
+                    background: '#1a1a2e',
+                    color: '#ffffff'
+                });
+            }
+        }
+    });
+}
+
+function editEarning(id, title, amount, company, date, challengeId) {
+    const challengeOptions = {% raw %}`{% endraw %}
+        {% for challenge in challenges %}
+        <option value="{{ challenge.id }}" ${challengeId == {{ challenge.id }} ? 'selected' : ''}>
+            {{ challenge.title }}
+        </option>
+        {% endfor %}
+    {% raw %}`{% endraw %};
+
+    Swal.fire({
+        title: 'Edit Earning',
+        html: `
+            <form class="earning-form" style="text-align: left;">
+                <div class="form-group">
+                    <label class="form-label">Challenge *</label>
+                    <select name="challenge_id" class="form-control" required>
+                        ${challengeOptions}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" name="title" class="form-control" value="${title}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount ($) *</label>
+                    <input type="number" name="amount" class="form-control" value="${amount}" min="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" name="company" class="form-control" value="${company}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" name="date" class="form-control" value="${date}" required>
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Update Earning',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#06b6d4',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '600px'
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            const form = Swal.getPopup().querySelector('.earning-form');
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            
+            try {
+                const response = await fetch(`/api/earnings/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const responseData = await response.json();
+                if (responseData.success) {
+                    Swal.fire({
+                        title: 'Success!',
+                        text: 'Earning updated successfully!',
+                        icon: 'success',
+                        background: '#1a1a2e',
+                        color: '#ffffff'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    throw new Error(responseData.error);
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Failed to update earning: ' + error.message,
+                    icon: 'error',
+                    background: '#1a1a2e',
+                    color: '#ffffff'
+                });
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

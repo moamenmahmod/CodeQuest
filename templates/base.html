@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CyberSec Tracker{% endblock %}</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Source+Code+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">⚡</span>
+                    <h1 class="terminal-header text-xl font-bold">CyberSec Tracker</h1>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                        <i data-feather="home"></i> Dashboard
+                    </a>
+                    <a href="{{ url_for('vulnerabilities') }}" class="nav-link {% if request.endpoint == 'vulnerabilities' %}active{% endif %}">
+                        <i data-feather="shield"></i> Vulnerabilities
+                    </a>
+                    <a href="{{ url_for('earnings') }}" class="nav-link {% if request.endpoint == 'earnings' %}active{% endif %}">
+                        <i data-feather="dollar-sign"></i> Earnings
+                    </a>
+                    <a href="{{ url_for('analytics') }}" class="nav-link {% if request.endpoint == 'analytics' %}active{% endif %}">
+                        <i data-feather="bar-chart-2"></i> Analytics
+                    </a>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <div class="level-display" data-level="{{ user.level }}" data-xp="{{ user.xp }}">
+                        Level {{ user.level }}
+                    </div>
+                    <div class="xp-bar w-24 h-6">
+                        <div class="xp-fill" data-xp="{{ user.xp }}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Activity Indicator -->
+    <div class="fixed bottom-4 right-4 z-50">
+        <div class="glass-card p-4 text-center">
+            <div class="activity-indicator mb-2"></div>
+            <div class="text-xs text-secondary">Activity</div>
+            <div class="activity-feedback text-xs mt-1"></div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/achievements.js') }}"></script>
+    
+    <script>
+        // Initialize Feather Icons
+        feather.replace();
+        
+        // Initialize Tailwind dark mode
+        document.documentElement.classList.add('dark');
+    </script>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>

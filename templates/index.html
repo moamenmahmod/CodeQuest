@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}CyberSec Tracker - Home{% endblock %}
+
+{% block content %}
+<div class="text-center mb-8">
+    <h1 class="terminal-header text-4xl mb-4">Welcome to CyberSec Tracker</h1>
+    <p class="text-lg text-secondary mb-8">Gamify your cybersecurity journey with real-time tracking and achievements</p>
+    
+    <div class="flex justify-center space-x-4">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+            <i data-feather="play"></i> Get Started
+        </a>
+        <a href="{{ url_for('analytics') }}" class="btn btn-outline">
+            <i data-feather="trending-up"></i> View Analytics
+        </a>
+    </div>
+</div>
+
+<div class="grid md:grid-cols-3 gap-6 mb-8">
+    <div class="glass-card text-center fade-in-up">
+        <div class="text-4xl mb-4">🎯</div>
+        <h3 class="text-xl font-bold mb-2">Challenge Management</h3>
+        <p class="text-secondary">Create and manage multiple cybersecurity challenges with goals and deadlines</p>
+    </div>
+    
+    <div class="glass-card text-center fade-in-up" style="animation-delay: 0.2s">
+        <div class="text-4xl mb-4">⏱️</div>
+        <h3 class="text-xl font-bold mb-2">Smart Time Tracking</h3>
+        <p class="text-secondary">Automatic activity detection with 2-minute intervals for accurate work logging</p>
+    </div>
+    
+    <div class="glass-card text-center fade-in-up" style="animation-delay: 0.4s">
+        <div class="text-4xl mb-4">🏆</div>
+        <h3 class="text-xl font-bold mb-2">Achievement System</h3>
+        <p class="text-secondary">Earn XP, level up, and unlock achievements as you progress in your cybersec journey</p>
+    </div>
+</div>
+
+<div class="grid md:grid-cols-2 gap-6">
+    <div class="glass-card fade-in-up" style="animation-delay: 0.6s">
+        <h3 class="terminal-header text-xl mb-4">🐛 Vulnerability Tracking</h3>
+        <ul class="space-y-2 text-secondary">
+            <li>• Log vulnerabilities with severity levels</li>
+            <li>• Track bounty payments and companies</li>
+            <li>• Detailed reporting and analytics</li>
+            <li>• Progress towards vulnerability goals</li>
+        </ul>
+    </div>
+    
+    <div class="glass-card fade-in-up" style="animation-delay: 0.8s">
+        <h3 class="terminal-header text-xl mb-4">💰 Earnings Dashboard</h3>
+        <ul class="space-y-2 text-secondary">
+            <li>• Track all bounty payments</li>
+            <li>• Visualize earnings over time</li>
+            <li>• Company-wise earning breakdown</li>
+            <li>• Goal progress monitoring</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}{{ challenge.title }} - CyberSec Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="terminal-header text-3xl">{{ challenge.title }}</h1>
+            {% if challenge.description %}
+            <p class="text-secondary mt-2">{{ challenge.description }}</p>
+            {% endif %}
+        </div>
+        <div class="flex space-x-4">
+            <button class="btn btn-edit btn-outline" data-type="challenge" data-id="{{ challenge.id }}">
+                <i data-feather="edit-2"></i> Edit Challenge
+            </button>
+            <button class="btn btn-track btn-primary" data-challenge-id="{{ challenge.id }}">
+                <i data-feather="play"></i> Start Tracking
+            </button>
+        </div>
+    </div>
+
+    <!-- Challenge Status Bar -->
+    <div class="glass-card mb-8">
+        <div class="grid md:grid-cols-4 gap-4">
+            <div class="text-center">
+                <div class="text-2xl font-bold text-primary mb-2">
+                    {% set days_elapsed = (moment().utc() - challenge.start_time_utc).days + 1 %}
+                    <span data-counter="{{ days_elapsed }}">{{ days_elapsed }}</span>
+                </div>
+                <div class="text-sm text-secondary">Days Active</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-secondary mb-2">
+                    <span data-counter="{{ (total_minutes / 60)|round|int }}">{{ (total_minutes / 60)|round|int }}</span>h
+                </div>
+                <div class="text-sm text-secondary">Total Hours</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-success mb-2">
+                    <span data-counter="{{ total_vulns }}">{{ total_vulns }}</span>
+                </div>
+                <div class="text-sm text-secondary">Vulnerabilities</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-warning mb-2">
+                    $<span data-counter="{{ total_earnings|round|int }}">{{ total_earnings|round|int }}</span>
+                </div>
+                <div class="text-sm text-secondary">Total Earnings</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Challenge Timeline -->
+    <div class="grid md:grid-cols-2 gap-6 mb-8">
+        <!-- Challenge Countdown -->
+        <div class="glass-card">
+            <h3 class="terminal-header text-xl mb-4">⏰ Challenge Timer</h3>
+            {% set end_time = challenge.start_time_utc + timedelta(days=challenge.duration_days) %}
+            <div class="countdown-timer text-center" data-end-time="{{ end_time.isoformat() }}"></div>
+            <div class="mt-4 text-center">
+                <span class="severity-badge 
+                    {% if challenge.status == 'Active' %}severity-low{% endif %}
+                    {% if challenge.status == 'Paused' %}severity-medium{% endif %}
+                    {% if challenge.status == 'Completed' %}severity-high{% endif %}
+                ">{{ challenge.status }}</span>
+            </div>
+        </div>
+
+        <!-- Daily Progress -->
+        <div class="glass-card">
+            <h3 class="terminal-header text-xl mb-4">📅 Today's Progress</h3>
+            <div class="daily-countdown text-center mb-4"></div>
+            <div class="text-center">
+                <div class="work-time-display text-lg font-bold text-primary">0h 0m</div>
+                <div class="text-sm text-secondary">Work Time Today</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Goal Progress -->
+    <div class="grid md:grid-cols-2 gap-6 mb-8">
+        {% if challenge.money_goal > 0 %}
+        <div class="glass-card">
+            <h3 class="terminal-header text-xl mb-4">💰 Money Goal</h3>
+            <div class="radial-progress mb-4" data-progress="{{ (total_earnings / challenge.money_goal * 100) if challenge.money_goal > 0 else 0 }}">
+                <div class="radial-progress-text">
+                    {{ ((total_earnings / challenge.money_goal * 100) if challenge.money_goal > 0 else 0)|round|int }}%
+                </div>
+            </div>
+            <div class="text-center">
+                <div class="text-lg font-bold">${{ '%.2f'|format(total_earnings) }} / ${{ '%.2f'|format(challenge.money_goal) }}</div>
+                <div class="text-sm text-secondary">
+                    ${{ '%.2f'|format(challenge.money_goal - total_earnings) }} remaining
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if challenge.vuln_goal > 0 %}
+        <div class="glass-card">
+            <h3 class="terminal-header text-xl mb-4">🐛 Vulnerability Goal</h3>
+            <div class="radial-progress mb-4" data-progress="{{ (total_vulns / challenge.vuln_goal * 100) if challenge.vuln_goal > 0 else 0 }}">
+                <div class="radial-progress-text">
+                    {{ ((total_vulns / challenge.vuln_goal * 100) if challenge.vuln_goal > 0 else 0)|round|int }}%
+                </div>
+            </div>
+            <div class="text-center">
+                <div class="text-lg font-bold">{{ total_vulns }} / {{ challenge.vuln_goal }}</div>
+                <div class="text-sm text-secondary">
+                    {{ challenge.vuln_goal - total_vulns }} remaining
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="grid md:grid-cols-3 gap-4 mb-8">
+        <button onclick="openVulnerabilityModal()" class="glass-card p-4 text-center hover:border-success cursor-pointer">
+            <div class="text-3xl mb-2">🐛</div>
+            <div class="font-bold">Log Vulnerability</div>
+            <div class="text-sm text-secondary">Add a new security finding</div>
+        </button>
+
+        <button onclick="openEarningModal()" class="glass-card p-4 text-center hover:border-secondary cursor-pointer">
+            <div class="text-3xl mb-2">💰</div>
+            <div class="font-bold">Log Earning</div>
+            <div class="text-sm text-secondary">Record bounty payment</div>
+        </button>
+
+        <a href="{{ url_for('analytics') }}" class="glass-card p-4 text-center hover:border-primary cursor-pointer block">
+            <div class="text-3xl mb-2">📊</div>
+            <div class="font-bold">View Analytics</div>
+            <div class="text-sm text-secondary">Detailed progress charts</div>
+        </a>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="grid md:grid-cols-2 gap-6">
+        <!-- Recent Vulnerabilities -->
+        <div class="glass-card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="terminal-header text-xl">🐛 Recent Vulnerabilities</h3>
+                <a href="{{ url_for('vulnerabilities', challenge_id=challenge.id) }}" class="text-primary hover:text-secondary">
+                    View All <i data-feather="arrow-right"></i>
+                </a>
+            </div>
+            
+            {% if challenge.vulnerabilities %}
+                {% for vuln in challenge.vulnerabilities[:3] %}
+                <div class="border-b border-white/10 pb-3 mb-3 last:border-b-0 last:pb-0 last:mb-0">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-semibold">{{ vuln.title }}</h4>
+                        <span class="severity-badge severity-{{ vuln.severity.lower() }}">{{ vuln.severity }}</span>
+                    </div>
+                    {% if vuln.company %}
+                    <div class="text-sm text-secondary mb-1">{{ vuln.company }}</div>
+                    {% endif %}
+                    {% if vuln.bounty > 0 %}
+                    <div class="text-sm text-warning">${{ '%.2f'|format(vuln.bounty) }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center text-secondary py-8">
+                    <div class="text-4xl mb-4">🔍</div>
+                    <p>No vulnerabilities logged yet</p>
+                    <button onclick="openVulnerabilityModal()" class="btn btn-primary mt-4">
+                        Log First Vulnerability
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Recent Earnings -->
+        <div class="glass-card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="terminal-header text-xl">💰 Recent Earnings</h3>
+                <a href="{{ url_for('earnings', challenge_id=challenge.id) }}" class="text-primary hover:text-secondary">
+                    View All <i data-feather="arrow-right"></i>
+                </a>
+            </div>
+            
+            {% if challenge.earnings %}
+                {% for earning in challenge.earnings[:3] %}
+                <div class="border-b border-white/10 pb-3 mb-3 last:border-b-0 last:pb-0 last:mb-0">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-semibold">{{ earning.title }}</h4>
+                        <span class="text-warning font-bold">${{ '%.2f'|format(earning.amount) }}</span>
+                    </div>
+                    {% if earning.company %}
+                    <div class="text-sm text-secondary mb-1">{{ earning.company }}</div>
+                    {% endif %}
+                    <div class="text-sm text-secondary">{{ earning.date.strftime('%Y-%m-%d') }}</div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center text-secondary py-8">
+                    <div class="text-4xl mb-4">💸</div>
+                    <p>No earnings recorded yet</p>
+                    <button onclick="openEarningModal()" class="btn btn-primary mt-4">
+                        Log First Earning
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openVulnerabilityModal() {
+    Swal.fire({
+        title: 'Log Vulnerability',
+        html: `
+            <form class="vulnerability-form" style="text-align: left;">
+                <input type="hidden" name="challenge_id" value="{{ challenge.id }}">
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" name="title" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Severity *</label>
+                    <select name="severity" class="form-control" required>
+                        <option value="">Select Severity</option>
+                        <option value="Critical">Critical</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" name="company" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bounty ($)</label>
+                    <input type="number" name="bounty" class="form-control" min="0" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Report Details</label>
+                    <textarea name="report" class="form-control" rows="4"></textarea>
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Log Vulnerability',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '600px'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const form = Swal.getPopup().querySelector('.vulnerability-form');
+            const event = new Event('submit');
+            form.dispatchEvent(event);
+        }
+    });
+}
+
+function openEarningModal() {
+    Swal.fire({
+        title: 'Log Earning',
+        html: `
+            <form class="earning-form" style="text-align: left;">
+                <input type="hidden" name="challenge_id" value="{{ challenge.id }}">
+                <div class="form-group">
+                    <label class="form-label">Title *</label>
+                    <input type="text" name="title" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount ($) *</label>
+                    <input type="number" name="amount" class="form-control" min="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" name="company" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" name="date" class="form-control" value="{{ moment().strftime('%Y-%m-%d') }}" required>
+                </div>
+            </form>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Log Earning',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#06b6d4',
+        cancelButtonColor: '#6b7280',
+        background: '#1a1a2e',
+        color: '#ffffff',
+        width: '500px'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const form = Swal.getPopup().querySelector('.earning-form');
+            const event = new Event('submit');
+            form.dispatchEvent(event);
+        }
+    });
+}
+</script>
+{% endblock %}
