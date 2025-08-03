@@ -1,0 +1,156 @@
+🧠 Core Stack
+Backend: Flask (Python)
+
+Database: PostgreSQL (via SQLAlchemy ORM)
+
+Frontend: HTML5, Tailwind CSS (or Bootstrap 5), Vanilla JS + Chart.js + SweetAlert2
+
+APIs: worldtimeapi.org (for Egypt time), optional email or push notifications
+
+🧩 Upgraded Functionalities
+1. Dashboard (Unified Challenge Hub)
+Create/manage multiple challenges.
+
+Filter by active, completed, or upcoming.
+
+Search by title or company.
+
+2. Challenge Lifecycle
+Each challenge includes:
+
+duration_days: Required
+
+money_goal: Optional
+
+vulns_goal: Optional
+
+start_time_utc (from worldtimeapi Cairo time)
+
+status: Active / Paused / Completed
+
+⏱ Countdown & Work Timer
+Show time remaining in both:
+
+Total challenge countdown
+
+Daily timer with reset at midnight (Cairo time)
+
+Add timeline streak indicator for consecutive workdays
+
+📊 Progress Tracker
+Bar and radial progress indicators:
+
+Days completed vs total
+
+Money earned vs goal
+
+Vulns found vs goal
+
+Animate with transitions on each update
+
+⏲️ Time Tracking (Updated 2-Minute Logic)
+Every 2 minutes, check whether the user has interacted (mouse/keyboard).
+
+Maintain a Boolean flag during each 2-minute window:
+
+If any activity is detected within the window, mark it as active.
+
+At the end of the 2 minutes:
+
+If active == True, log 2 minutes of work time for that day.
+
+If no activity occurred, discard the time.
+
+The daily total work time should persist until midnight Cairo time.
+
+If tracking is manually stopped, accumulated time stays valid for that day.
+
+
+🔒 Vulnerability Log Section
+Fields:
+
+Title (required)
+
+Severity (Critical, High, Medium, Low)
+
+Company
+
+Bounty ($)
+
+Report (optional)
+
+Date found
+
+Analytics:
+
+Pie chart of severity breakdown
+
+Bar graph: vulns per week/month
+
+Total bounty vs severity level
+
+✅ Add in-place editing with modal popups (SweetAlert2 or Bootstrap Modals)
+
+💰 Earnings Tracker
+Track cumulative and daily earnings.
+
+Add/edit entries (bounty name, amount, date).
+
+Graphs:
+
+Line chart of money/day
+
+Donut: total vs goal
+
+Sort by company, bounty, or time.
+
+📈 Smart Analytics Section
+Overall dashboard for:
+
+Time spent per day/week/month
+
+Total vulns found
+
+$ earned per severity level
+
+Productivity comparison (today vs yesterday/week)
+
+✅ Show motivational badges when improvement is detected (e.g., "🔥 Most productive day!")
+
+🗃️ PostgreSQL Schema (Simplified)
+sql
+Copy
+Edit
+users(id, name, email) -- future-proofing
+challenges(id, title, duration_days, money_goal, vuln_goal, start_time_utc, status)
+vulnerabilities(id, challenge_id, title, severity, bounty, company, report, created_at)
+work_sessions(id, challenge_id, date, block_start_time, is_active)
+earnings(id, challenge_id, title, amount, date)
+🖌️ UI/UX Design Overhaul
+🌌 Cyber-Themed Modern UI
+Dark theme by default with optional toggle
+
+Neon glow accents: not green and i prefer purple 
+
+Terminal-style headings + modern card layout
+
+Glassmorphism effect on cards + modals
+
+Hover ripple effects, smooth fade-ins
+
+🛠 Animations & UX Features
+Toasts via SweetAlert2 or Notyf
+
+Button loaders and AJAX spinners
+
+Micro-interactions (icon bounce, fading section loads)
+
+Responsive layout: desktop, tablet, mobile
+
+📦 Feature Enhancements
+Feature	Description
+🔧 Edit/Delete	Inline edit modals for all entries
+⏸ Pause Challenge	Manually pause/resume tracking
+🔔 Notifications	Toasts & reminders (e.g., "You've been idle!")
+
+
